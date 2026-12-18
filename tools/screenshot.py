@@ -47,6 +47,11 @@ with open(os.path.join(cfg, "downlight", "settings.json"), "w") as fh:
 os.environ["XDG_CONFIG_HOME"] = cfg
 
 from downlight.main import DownlightApp  # noqa: E402
+from downlight import single_instance  # noqa: E402
+
+# Inside the snap the app listens on a socket for second launches; a screenshot run must not take
+# that socket from a Downlight the user has open.
+single_instance.Listener = lambda *_a, **_k: (_ for _ in ()).throw(GLib.Error("screenshot run: no listener"))
 
 app = DownlightApp()
 
