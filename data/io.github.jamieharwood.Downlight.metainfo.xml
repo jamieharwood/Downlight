@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jamieharwood.Downlight</id>
+  <name>Downlight</name>
+  <summary>Markdown, beautifully lit</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.jamieharwood"><name>Jamie Harwood</name></developer>
+  <description>
+    <p>Downlight is a calm, fast Markdown reader. Point it at a README on your disk, a folder
+    of notes, a Markdown page on the web or a whole GitHub repository, and it shows them the
+    way GitHub does, each in its own tab.</p>
+    <p>Read from anywhere:</p>
+    <ul>
+      <li>Files and folders on your computer or a mounted drive, with a file tree and live reload as you save</li>
+      <li>Any Markdown link on the web</li>
+      <li>GitHub repositories: type owner/repo, pick a branch and browse every document. Private repositories work with a personal access token</li>
+    </ul>
+    <p>Rendered properly:</p>
+    <ul>
+      <li>GitHub-flavoured Markdown: tables, task lists, footnotes, alerts, emoji shortcodes and front matter</li>
+      <li>Syntax highlighting for hundreds of languages</li>
+      <li>Maths with KaTeX and diagrams with Mermaid, built in</li>
+      <li>Relative links and images work across files, folders and repositories</li>
+    </ul>
+    <p>Made for reading:</p>
+    <ul>
+      <li>Tabs, each with its own back and forward history</li>
+      <li>An outline of the headings that follows you as you scroll</li>
+      <li>Find in page, zoom, light and dark styles, and the raw source one keystroke away</li>
+      <li>Print, save as PDF or export to HTML</li>
+    </ul>
+    <p>No account and no tracking. Downlight only goes online for the pages and repositories
+    you open, and the documents it shows cannot run scripts of their own.</p>
+  </description>
+  <launchable type="desktop-id">io.github.jamieharwood.Downlight.desktop</launchable>
+  <url type="homepage">https://github.com/jamieharwood/Downlight</url>
+  <url type="bugtracker">https://github.com/jamieharwood/Downlight/issues</url>
+  <url type="vcs-browser">https://github.com/jamieharwood/Downlight</url>
+  <url type="donation">https://ko-fi.com/jamieharwood</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A document with its outline, alerts, task list and table</caption>
+      <image>https://raw.githubusercontent.com/jamieharwood/Downlight/main/store/screenshots/1-light-document.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Maths, diagrams and highlighted code in the dark style</caption>
+      <image>https://raw.githubusercontent.com/jamieharwood/Downlight/main/store/screenshots/2-dark-math-diagrams.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browsing a GitHub repository</caption>
+      <image>https://raw.githubusercontent.com/jamieharwood/Downlight/main/store/screenshots/3-dark-github-repo.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#ffd98a</color>
+    <color type="primary" scheme_preference="dark">#2d3577</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>downlight</binary>
+    <mediatype>text/markdown</mediatype>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <categories>
+    <category>Utility</category>
+    <category>TextTools</category>
+  </categories>
+  <keywords>
+    <keyword>markdown</keyword>
+    <keyword>md</keyword>
+    <keyword>readme</keyword>
+    <keyword>github</keyword>
+    <keyword>viewer</keyword>
+    <keyword>reader</keyword>
+    <keyword>documentation</keyword>
+  </keywords>
+  <releases>
+    <release version="1.0.0" date="2026-12-18">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

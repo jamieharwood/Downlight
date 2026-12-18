@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Snap Store banner for Downlight. Render with:
+     google-chrome --headless=new --disable-gpu --allow-file-access-from-files \
+       --window-size=1920,640 --screenshot=store/banner.png store/banner.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1920px; height: 640px; overflow: hidden; }
+  body {
+    position: relative;
+    font-family: "Ubuntu Sans", "Ubuntu", sans-serif;
+    background:
+      radial-gradient(900px 520px at 1330px 700px, rgba(255, 196, 84, .20), transparent 70%),
+      radial-gradient(700px 400px at 260px 40px, rgba(120, 140, 255, .18), transparent 70%),
+      linear-gradient(160deg, #2d3577 0%, #1b2150 45%, #10142e 100%);
+  }
+  /* faint stars */
+  .stars { position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1.6px 1.6px at 120px 90px, #fff8, transparent),
+      radial-gradient(1.2px 1.2px at 420px 520px, #fff6, transparent),
+      radial-gradient(1.4px 1.4px at 760px 70px, #fff7, transparent),
+      radial-gradient(1.2px 1.2px at 980px 560px, #fff5, transparent),
+      radial-gradient(1.6px 1.6px at 1840px 120px, #fff7, transparent),
+      radial-gradient(1.2px 1.2px at 1700px 40px, #fff6, transparent),
+      radial-gradient(1.4px 1.4px at 60px 380px, #fff6, transparent),
+      radial-gradient(1.2px 1.2px at 640px 300px, #fff4, transparent); }
+
+  .text { position: absolute; left: 150px; top: 150px; width: 820px; }
+  .logo { display: flex; align-items: center; gap: 34px; }
+  .logo img { width: 150px; height: 150px; filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
+  h1 { margin: 0; font-size: 128px; font-weight: 700; color: #fff; letter-spacing: -2px; line-height: 1; }
+  .tag { margin: 34px 0 0; font-size: 46px; font-weight: 500; color: #ffd98a; }
+  .sub { margin: 14px 0 0; font-size: 28px; color: #c7cdf2; }
+  .chips { display: flex; gap: 12px; margin-top: 34px; white-space: nowrap; }
+  .chip { font-size: 20px; color: #e9ecff; padding: 8px 18px; border-radius: 999px;
+          background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+
+  /* The lamp over the screenshot */
+  .cord { position: absolute; left: 1388px; top: 0; width: 5px; height: 62px; background: #aab1dd; border-radius: 3px; }
+  .shade { position: absolute; left: 1310px; top: 58px; width: 160px; height: 78px;
+           background: linear-gradient(#ffd35a, #f08a1c); border-radius: 80px 80px 0 0;
+           box-shadow: 0 10px 40px rgba(255, 190, 80, .35); }
+  .bulb { position: absolute; left: 1350px; top: 124px; width: 80px; height: 22px; border-radius: 50%;
+          background: #fffbe6; box-shadow: 0 0 40px 12px rgba(255, 230, 160, .55); }
+  .beam { position: absolute; left: 1040px; top: 134px; width: 700px; height: 560px;
+          background: linear-gradient(rgba(255, 224, 138, .34), rgba(255, 210, 92, .03) 90%);
+          clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); mix-blend-mode: screen; z-index: 2; }
+  .cord, .shade, .bulb { z-index: 3; }
+
+  .shot { position: absolute; left: 1080px; top: 196px; width: 1000px; border-radius: 18px; overflow: hidden;
+          transform: perspective(1800px) rotateY(-10deg) rotateX(4deg); transform-origin: left center;
+          box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.10); }
+  .shot img { display: block; width: 100%; }
+  .shot::after { content: ""; position: absolute; inset: 0;
+                 background: linear-gradient(rgba(255, 220, 140, .10), transparent 40%); }
+</style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="shot"><img src="screenshots/2-dark-math-diagrams.png" alt=""></div>
+  <div class="beam"></div>
+  <div class="cord"></div>
+  <div class="shade"></div>
+  <div class="bulb"></div>
+
+  <div class="text">
+    <div class="logo">
+      <img src="../data/io.github.jamieharwood.Downlight.svg" alt="">
+      <h1>Downlight</h1>
+    </div>
+    <p class="tag">Markdown, beautifully lit.</p>
+    <p class="sub">Read Markdown from your disk, the web and GitHub, in tabs.</p>
+    <div class="chips">
+      <span class="chip">Local folders</span>
+      <span class="chip">Web URLs</span>
+      <span class="chip">GitHub repos</span>
+      <span class="chip">Math &amp; diagrams</span>
+      <span class="chip">Live reload</span>
+    </div>
+  </div>
+</body>
+</html>

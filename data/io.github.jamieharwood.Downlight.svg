@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d3577"/>
+      <stop offset="1" stop-color="#141938"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffd25c" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd35a"/>
+      <stop offset="1" stop-color="#f08a1c"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#fff3d1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd25c" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd25c" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile">
+      <rect x="4" y="4" width="120" height="120" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <!-- Tile -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+
+  <g clip-path="url(#tile)">
+    <!-- Cord -->
+    <rect x="62.5" y="0" width="3" height="22" rx="1.5" fill="#aab1dd"/>
+    <!-- Light falling on the page -->
+    <path d="M53 43 L75 43 L114 124 L14 124 Z" fill="url(#beam)"/>
+    <ellipse cx="64" cy="112" rx="50" ry="14" fill="url(#glow)"/>
+    <!-- Page -->
+    <rect x="31" y="64" width="66" height="50" rx="7" fill="url(#page)"/>
+    <rect x="31" y="64" width="66" height="50" rx="7" fill="none" stroke="#e7c97a" stroke-width="1.5"/>
+    <!-- M↓, the Markdown mark -->
+    <g fill="none" stroke="#2d3577" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="42,103 42,76 52,89 62,76 62,103"/>
+      <line x1="80" y1="76" x2="80" y2="102"/>
+      <polyline points="71,93 80,103 89,93"/>
+    </g>
+  </g>
+
+  <!-- Lamp shade and bulb -->
+  <path d="M42 44 C42 29 51 21 64 21 C77 21 86 29 86 44 Z" fill="url(#shade)"/>
+  <path d="M48 32 C51 26 56 24 62 24" fill="none" stroke="#fff1b8" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  <ellipse cx="64" cy="44.5" rx="10" ry="4" fill="#fffbe6"/>
+</svg>

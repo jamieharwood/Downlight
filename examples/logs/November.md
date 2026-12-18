@@ -1,0 +1,3 @@
+# November log
+
+Clouded out.

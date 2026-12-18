@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Snap builds
+*.snap
+parts/
+stage/
+prime/
+snapcraft-*.txt
+
+# KaTeX and Mermaid, fetched by tools/fetch-vendor.sh or the snap build
+downlight/assets/vendor/

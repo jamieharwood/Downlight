@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Downlight
+GenericName=Markdown Viewer
+Comment=Read Markdown files, folders, web pages and GitHub repositories
+Exec=downlight %U
+Icon=io.github.jamieharwood.Downlight
+Terminal=false
+Categories=Utility;TextTools;Viewer;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;readme;github;viewer;
+StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=downlight --new-window

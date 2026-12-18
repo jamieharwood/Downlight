@@ -1,0 +1,132 @@
+name: downlight # register it with 'snapcraft register downlight'
+title: Downlight
+base: core26
+version: '1.0.0'
+license: MIT
+contact: https://github.com/jamieharwood/Downlight/issues
+summary: "Markdown, beautifully lit: files, web pages and GitHub repos in tabs"
+description: |
+  Downlight is a calm, fast Markdown reader for the Linux desktop. Point it at a README on your disk, a folder of notes, a Markdown page on the web or a whole GitHub repository, and it shows them the way GitHub does, each in its own tab.
+
+  **Read from anywhere**
+
+  * Files and folders on your computer or a mounted drive, with a file tree and live reload as you save
+  * Any Markdown link on the web
+  * GitHub repositories: type owner/repo, pick a branch and browse every document. Private repositories work with a personal access token
+
+  **Rendered properly**
+
+  * GitHub-flavoured Markdown: tables, task lists, footnotes, alerts, emoji shortcodes and front matter
+  * Syntax highlighting for hundreds of languages
+  * Maths with KaTeX and diagrams with Mermaid, built in, with nothing loaded from a CDN
+  * Relative links and images work across files, folders and repositories
+
+  **Made for reading**
+
+  * Tabs, each with its own back and forward history. Middle-click or Ctrl-click a link to open it in a new one
+  * An outline of the headings that follows you as you scroll
+  * Find in page, zoom, light and dark styles, and the raw source one keystroke away
+  * Print, save as PDF or export to HTML
+
+  **Private by design**
+
+  No account and no tracking. Downlight only goes online for the pages and repositories you open, and the documents it shows cannot run scripts of their own.
+
+  **Files and permissions**
+
+  Downlight reads files in your home folder and on drives mounted under /media, /mnt and /run/media. Anything elsewhere opens through the Open dialog, which grants access to that file or folder only.
+website: https://github.com/jamieharwood/Downlight
+source-code: https://github.com/jamieharwood/Downlight
+issues: https://github.com/jamieharwood/Downlight/issues
+donation:
+  - https://ko-fi.com/jamieharwood  # // pragma: allowlist secret
+  - https://github.com/sponsors/jamieharwood  # // pragma: allowlist secret
+icon: data/io.github.jamieharwood.Downlight.svg
+
+grade: stable
+confinement: strict
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  downlight:
+    # The launcher's "#!/usr/bin/env python3" finds core26's own Python 3.14 (snapcraft doesn't
+    # stage packages the base already has, so there is no $SNAP/usr/bin/python3).
+    command: app/bin/downlight
+    common-id: io.github.jamieharwood.Downlight
+    desktop: usr/share/applications/io.github.jamieharwood.Downlight.desktop
+    extensions: [gnome]
+    plugs:
+      - network # web URLs and the GitHub API
+      - home # local Markdown files and folders
+      - removable-media # drives mounted under /media, /mnt and /run/media
+    environment:
+      # gnome-core26 ships PyGObject for Python 3.14, built against its own GLib and typelibs,
+      # so its gi is found first. The staged python3-gi is a fallback: the extension's cleanup
+      # part removes any .so the gnome-core26 SDK also has, which may include gi/_gi.
+      PYTHONPATH: $SNAP/app:$SNAP/gnome-platform/usr/lib/python3/dist-packages:$SNAP/usr/lib/python3/dist-packages
+
+parts:
+  # PyGObject and the Markdown parser from the Ubuntu archive, for core26's Python 3.14.
+  # GTK4, libadwaita and WebKitGTK 6.0 come from the gnome extension (gnome-46-2604 / gnome-core26).
+  python:
+    plugin: nil
+    stage-packages:
+      - python3-gi
+      - python3-markdown-it
+      - python3-mdit-py-plugins
+      - python3-pygments
+      - python3-linkify-it
+
+  # KaTeX for maths. npm tarballs unpack to package/ (craft-parts may strip that prefix).
+  katex:
+    plugin: nil
+    source: https://registry.npmjs.org/katex/-/katex-0.16.11.tgz
+    source-type: tar
+    override-build: |
+      src=.
+      [ -d package ] && src=package
+      dest="$CRAFT_PART_INSTALL/app/downlight/assets/vendor/katex"
+      install -Dm644 "$src/dist/katex.min.js" "$dest/katex.min.js"
+      install -Dm644 "$src/dist/katex.min.css" "$dest/katex.min.css"
+      mkdir -p "$dest/fonts"
+      cp -r "$src/dist/fonts/." "$dest/fonts/"
+
+  # Mermaid for diagrams.
+  mermaid:
+    plugin: nil
+    source: https://registry.npmjs.org/mermaid/-/mermaid-11.4.0.tgz
+    source-type: tar
+    override-build: |
+      src=.
+      [ -d package ] && src=package
+      install -Dm644 "$src/dist/mermaid.min.js" \
+        "$CRAFT_PART_INSTALL/app/downlight/assets/vendor/mermaid/mermaid.min.js"
+
+  # The app itself. Only the package, the launcher and the desktop metadata are staged,
+  # not the rest of the source tree (tests, tools, .venv …).
+  downlight:
+    plugin: dump
+    source: .
+    organize:
+      downlight: app/downlight
+      bin/downlight: app/bin/downlight
+    stage:
+      - app
+      - usr/share/applications
+      - usr/share/metainfo
+    override-build: |
+      craftctl default
+      # The vendor files come from the katex and mermaid parts; a local copy from
+      # tools/fetch-vendor.sh must not clash with them.
+      rm -rf "$CRAFT_PART_INSTALL/app/downlight/assets/vendor"
+      install -Dm644 data/io.github.jamieharwood.Downlight.desktop \
+        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.jamieharwood.Downlight.desktop"
+      sed -i -e 's|^Exec=[^ ]*|Exec=downlight|' \
+             -e 's|^Icon=.*|Icon=${SNAP}/meta/gui/icon.svg|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.jamieharwood.Downlight.desktop"
+      install -Dm644 data/io.github.jamieharwood.Downlight.metainfo.xml \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.jamieharwood.Downlight.metainfo.xml"
+      find "$CRAFT_PART_INSTALL" -name __pycache__ -prune -exec rm -rf {} +
