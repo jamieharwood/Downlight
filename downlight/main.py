@@ -13,6 +13,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_ID, APP_NAME, __version__  # noqa: E402
 from .render import ASSETS  # noqa: E402
+from . import single_instance  # noqa: E402
 from .settings import Settings  # noqa: E402
 from .sources import GitHub, Location, SourceError  # noqa: E402
 from .tab import register_asset_scheme  # noqa: E402
@@ -23,8 +24,12 @@ SCHEMES = {"system": Adw.ColorScheme.DEFAULT, "light": Adw.ColorScheme.FORCE_LIG
 
 class DownlightApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID,
-                         flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
+        if single_instance.in_snap():
+            # See single_instance.py: the snap may not own its D-Bus name.
+            flags |= Gio.ApplicationFlags.NON_UNIQUE
+        super().__init__(application_id=APP_ID, flags=flags)
+        self.listener = None
         self.add_main_option("new-window", ord("n"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Open a new window", None)
         self.add_main_option("version", ord("v"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
@@ -48,6 +53,11 @@ class DownlightApp(Adw.Application):
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(os.path.join(ASSETS, "icons"))
         Gtk.Window.set_default_icon_name(APP_ID)
         register_asset_scheme()
+        if single_instance.in_snap():
+            try:
+                self.listener = single_instance.Listener(self._on_forwarded)
+            except GLib.Error as e:
+                print(f"downlight: other launches will open their own window ({e.message})", file=sys.stderr)
 
         css = Gtk.CssProvider()
         css.load_from_string(".link-preview { padding: 4px 10px; border-radius: 6px; font-size: smaller; }")
@@ -101,6 +111,15 @@ class DownlightApp(Adw.Application):
         args = cmdline.get_arguments()[1:]
         self._open_args(args, cmdline.get_cwd() or os.getcwd(), new_window=bool(options.get("new-window")))
         return 0
+
+    def _on_forwarded(self, args: list[str], cwd: str) -> None:
+        new_window = any(a in ("--new-window", "-n") for a in args)
+        self._open_args([a for a in args if not a.startswith("-")], cwd, new_window)
+
+    def do_shutdown(self):
+        if self.listener:
+            self.listener.close()
+        Adw.Application.do_shutdown(self)
 
     def _open_args(self, args: list[str], cwd: str, new_window: bool) -> None:
         locs: list[Location] = []
@@ -201,5 +220,9 @@ class DownlightApp(Adw.Application):
 
 
 def main() -> int:
+    local_only = {"--version", "-v", "--help", "-h", "--help-all", "--help-gapplication"}
+    if single_instance.in_snap() and not local_only & set(sys.argv[1:]):
+        if single_instance.forward(sys.argv[1:], os.getcwd()):
+            return 0
     app = DownlightApp()
     return app.run(sys.argv)
