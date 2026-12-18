@@ -83,9 +83,9 @@ If you open a drive before connecting it, Downlight says so and offers the comma
 
 ```bash
 snapcraft register downlight         # once
-snapcraft                           # builds downlight_1.0.0_amd64.snap on an amd64 machine
+snapcraft                           # builds downlight_1.0.1_amd64.snap on an amd64 machine
 snapcraft remote-build              # builds on Launchpad, including arm64
-snapcraft upload --release=stable downlight_1.0.0_amd64.snap
+snapcraft upload --release=stable downlight_1.0.1_amd64.snap
 ```
 
 Upload the `arm64` snap the same way. Bump the version in `downlight/__init__.py`, `snap/snapcraft.yaml` and the release list in `data/io.github.jamieharwood.Downlight.metainfo.xml` together.

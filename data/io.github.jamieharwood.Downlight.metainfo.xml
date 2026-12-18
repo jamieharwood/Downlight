@@ -88,6 +88,11 @@
     <keyword>documentation</keyword>
   </keywords>
   <releases>
+    <release version="1.0.1" date="2026-12-18">
+      <description>
+        <p>Opening a USB drive, SD card or other disk before Downlight is allowed to read it now explains how to allow it, with the command ready to copy, instead of showing "Permission denied".</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-18">
       <description>
         <p>First release.</p>

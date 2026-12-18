@@ -1,7 +1,7 @@
 name: downlight # register it with 'snapcraft register downlight'
 title: Downlight
 base: core26
-version: '1.0.0'
+version: '1.0.1'
 license: MIT
 contact: https://github.com/jamieharwood/Downlight/issues
 summary: "Markdown, beautifully lit: files, web pages and GitHub repos in tabs"
