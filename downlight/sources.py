@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
-from . import __version__
+from . import __version__, removable
 
 MARKDOWN_EXTENSIONS = (
     ".md", ".markdown", ".mdown", ".mkd", ".mkdn", ".mdwn", ".mdtxt", ".mdtext", ".mdx", ".rmd",
@@ -37,6 +37,10 @@ class SourceError(Exception):
 
 class NoReadme(SourceError):
     """A folder or repository opened fine but has no README to show."""
+
+
+class RemovableMediaBlocked(SourceError):
+    """The document is on a drive under /media and the snap's removable-media plug isn't connected."""
 
 
 def is_markdown_name(name: str) -> bool:
@@ -366,6 +370,8 @@ def _http_error(url: str, e: urllib.error.HTTPError) -> SourceError:
 
 def load_local(loc: Location) -> Document:
     path = loc.path
+    if removable.blocked(path):
+        raise RemovableMediaBlocked(removable.message(loc.display()))
     if os.path.isdir(path):
         readme = find_readme_local(path)
         if not readme:
@@ -381,8 +387,8 @@ def load_local(loc: Location) -> Document:
         raise SourceError(f"File not found: {loc.display()}") from None
     except PermissionError:
         raise SourceError(
-            f"Permission denied: {loc.display()}. Under the snap, files outside your home folder and "
-            "/media need to be opened with the Open dialog."
+            f"Permission denied: {loc.display()}. Under the snap, files outside your home folder "
+            "need to be opened with the Open dialog."
         ) from None
     except IsADirectoryError:
         raise SourceError(f"{loc.display()} is a folder") from None

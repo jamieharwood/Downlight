@@ -15,8 +15,8 @@ gi.require_version("WebKit", "6.0")
 gi.require_version("Soup", "3.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Soup, WebKit  # noqa: E402
 
-from . import file_portal, render, sources  # noqa: E402
-from .sources import Location, NoReadme, SourceError  # noqa: E402
+from . import file_portal, removable, render, sources  # noqa: E402
+from .sources import Location, NoReadme, RemovableMediaBlocked, SourceError  # noqa: E402
 
 _scheme_registered = False
 
@@ -165,7 +165,15 @@ class DocumentTab(Gtk.Box):
         self.error_page = Adw.StatusPage(icon_name="dialog-warning-symbolic", title="Couldn't Open Document")
         retry = Gtk.Button(label="Try Again", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
         retry.connect("clicked", lambda b: self.reload())
-        self.error_page.set_child(retry)
+        # Shown only when a drive under /media needs the snap's removable-media plug connected.
+        self.copy_command = Gtk.Button(label="Copy Command", halign=Gtk.Align.CENTER, visible=False,
+                                       css_classes=["pill"],
+                                       tooltip_text=removable.COMMAND)
+        self.copy_command.connect("clicked", self._copy_connect_command)
+        buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        buttons.append(self.copy_command)
+        buttons.append(retry)
+        self.error_page.set_child(buttons)
         self.empty_page = Adw.StatusPage(icon_name="folder-documents-symbolic", title="No README",
                                          description="Pick a Markdown file from the sidebar.")
         spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32,
@@ -257,6 +265,8 @@ class DocumentTab(Gtk.Box):
                 result = (doc, rendered, None, False)
             except NoReadme as e:
                 result = (None, None, str(e), True)
+            except RemovableMediaBlocked as e:
+                result = (None, None, str(e), "removable")
             except SourceError as e:
                 result = (None, None, str(e), False)
             except Exception as e:  # noqa: BLE001 - shown to the reader rather than lost
@@ -272,6 +282,11 @@ class DocumentTab(Gtk.Box):
             self._restore_y = 0
             threading.Thread(target=work, daemon=True).start()
 
+    def _copy_connect_command(self, button: Gtk.Button) -> None:
+        self.get_clipboard().set(removable.COMMAND)
+        button.set_label("Copied")
+        GLib.timeout_add_seconds(2, lambda: (button.set_label("Copy Command"), False)[1])
+
     def _link_context(self, loc: Location) -> render.LinkContext:
         return render.LinkContext(resolve_href=lambda h: sources.absolute_href(loc, h),
                                   resolve_src=lambda s: sources.resolve_resource(loc, s))
@@ -285,7 +300,10 @@ class DocumentTab(Gtk.Box):
             self.document = None
             self.rendered = None
             self._watch(None)
-            if no_readme:
+            self.copy_command.set_visible(no_readme == "removable")
+            self.error_page.set_title("Allow Access to Drives" if no_readme == "removable"
+                                      else "Couldn't Open Document")
+            if no_readme is True:
                 self.empty_page.set_description(error)
                 self.stack.set_visible_child_name("empty")
                 self._set_workspace(requested.workspace_root() if requested.kind == "file"

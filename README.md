@@ -71,7 +71,13 @@ Anonymous GitHub API calls are limited to 60 an hour. To read private repositori
 
 The snap (`snap/snapcraft.yaml`) uses `core26` with the `gnome` extension, which provides GTK4, libadwaita and WebKitGTK 6.0. KaTeX and Mermaid are downloaded from npm at build time.
 
-It can read your home folder and drives mounted under `/media`, `/mnt` and `/run/media`. Files elsewhere can be opened through the Open dialog, which grants access to just that file or folder.
+It can read your home folder straight away. Drives mounted under `/media`, `/mnt` and `/run/media` need the `removable-media` interface, which the Snap Store doesn't connect on install. Connect it once:
+
+```bash
+sudo snap connect downlight:removable-media
+```
+
+If you open a drive before connecting it, Downlight says so and offers the command to copy (it checks with `snapctl is-connected removable-media`). Files elsewhere can be opened through the Open dialog, which grants access to just that file or folder.
 
 ### Publishing
 

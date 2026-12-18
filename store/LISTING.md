@@ -48,7 +48,11 @@ No account and no tracking. Downlight only goes online for the pages and reposit
 
 **Files and permissions**
 
-Downlight reads files in your home folder and on drives mounted under /media, /mnt and /run/media. Anything elsewhere opens through the Open dialog, which grants access to that file or folder only.
+Downlight reads files in your home folder straight away. To read USB drives, SD cards and other disks mounted under /media, /mnt and /run/media, allow it once with:
+
+sudo snap connect downlight:removable-media
+
+Downlight tells you this, with the command ready to copy, if you open a drive before it's connected. Anything elsewhere opens through the Open dialog, which grants access to that file or folder only.
 
 ## Images
 
