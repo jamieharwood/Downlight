@@ -10,7 +10,7 @@ A tabbed Markdown viewer for the Ubuntu desktop, built with Python, GTK4, libadw
 - GitHub repositories (`owner/repo` or a github.com link), including branches, and private repositories with a token
 - GitHub-flavoured Markdown: tables, task lists, footnotes, alerts, emoji shortcodes and syntax highlighting
 - KaTeX maths and Mermaid diagrams
-- An outline sidebar of the document's headings
+- A sidebar with the file tree on top and the document's outline underneath; double-click a file, or right-click it and choose Open in New Tab, to open it in a new tab
 - Find in page and zoom
 - Light and dark styles, following the desktop
 - Print, save as PDF and export to HTML
@@ -57,6 +57,7 @@ Anonymous GitHub API calls are limited to 60 an hour. To read private repositori
 | Ctrl+U | View source |
 | Ctrl++ / Ctrl+− / Ctrl+0 | Zoom in / out / reset |
 | F9 | Show or hide the sidebar |
+| Ctrl+Shift+E / Ctrl+Shift+L | Go to the file tree / the outline |
 | Ctrl+P | Print (or save as PDF) |
 | Ctrl+Shift+S | Export to HTML |
 | Alt+1 … Alt+9 | Go to tab 1–9 |

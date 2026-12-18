@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from . import APP_ID, sources  # noqa: E402
 from .sources import Location, SourceError  # noqa: E402
@@ -49,6 +49,7 @@ class DownlightWindow(Adw.ApplicationWindow):
         tab_menu.append("Close Tab", "win.close-tab")
         self.tab_view.set_menu_model(tab_menu)
         self._menu_page: Adw.TabPage | None = None
+        self._file_menu_entry: sources.TreeEntry | None = None
         self.tab_bar = Adw.TabBar(view=self.tab_view, autohide=False, expand_tabs=False)
 
         # ---- header bar
@@ -121,23 +122,33 @@ class DownlightWindow(Adw.ApplicationWindow):
         self.outline_list.connect("row-activated", self._on_outline_activated)
         self.outline_empty = Adw.StatusPage(icon_name="view-list-symbolic", title="No Headings",
                                             css_classes=["compact"])
-        self.outline_stack = Gtk.Stack()
+        self.outline_stack = Gtk.Stack(vexpand=True)
         self.outline_stack.add_named(Gtk.ScrolledWindow(child=self.outline_list, vexpand=True), "list")
         self.outline_stack.add_named(self.outline_empty, "empty")
+        outline_head = Gtk.Box(margin_top=8, margin_bottom=8, margin_end=6)
+        outline_head.append(Gtk.Image(icon_name="view-list-symbolic", margin_start=12))
+        outline_head.append(Gtk.Label(label="Outline", xalign=0, css_classes=["heading"], margin_start=8,
+                                      hexpand=True))
+        outline_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outline_box.append(outline_head)
+        outline_box.append(Gtk.Separator())
+        outline_box.append(self.outline_stack)
 
-        self.files_title = Gtk.Label(xalign=0, ellipsize=3, css_classes=["heading"], margin_start=12,
+        self.files_title = Gtk.Label(xalign=0, ellipsize=3, css_classes=["heading"], margin_start=8,
                                      margin_end=6, hexpand=True)
-        files_head = Gtk.Box(margin_top=6, margin_bottom=6, margin_end=6)
+        files_head = Gtk.Box(margin_top=2, margin_bottom=2, margin_end=6)
+        files_head.append(Gtk.Image(icon_name="folder-symbolic", margin_start=12))
         files_head.append(self.files_title)
         files_head.append(Gtk.Button(icon_name="folder-open-symbolic", action_name="win.open-folder",
                                      css_classes=["flat"], tooltip_text="Open Folder…"))
-        self.files_view = Gtk.ListView(css_classes=["navigation-sidebar"], single_click_activate=True)
+        # One click selects, a double click (or Enter) opens in a new tab, right-click offers a menu.
+        self.files_view = Gtk.ListView(css_classes=["navigation-sidebar"], single_click_activate=False)
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", self._file_row_setup)
         factory.connect("bind", self._file_row_bind)
         self.files_view.set_factory(factory)
         self.files_view.connect("activate", self._on_file_activated)
-        self.files_stack = Gtk.Stack()
+        self.files_stack = Gtk.Stack(vexpand=True)
         self.files_stack.add_named(Gtk.ScrolledWindow(child=self.files_view, vexpand=True), "list")
         self.files_stack.add_named(Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
                                                width_request=24, height_request=24), "loading")
@@ -150,13 +161,14 @@ class DownlightWindow(Adw.ApplicationWindow):
         files_box.append(Gtk.Separator())
         files_box.append(self.files_stack)
 
-        self.side_stack = Adw.ViewStack()
-        self.side_stack.add_titled_with_icon(self.outline_stack, "outline", "Outline", "view-list-symbolic")
-        self.side_stack.add_titled_with_icon(files_box, "files", "Files", "folder-symbolic")
-        switcher = Adw.ViewSwitcher(stack=self.side_stack, policy=Adw.ViewSwitcherPolicy.NARROW)
+        # Files on top, the outline underneath; the divider between them can be dragged.
+        self.side_paned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, start_child=files_box,
+                                    end_child=outline_box, resize_start_child=True, resize_end_child=True,
+                                    shrink_start_child=False, shrink_end_child=False, wide_handle=True)
+        self.side_paned.set_position(s.get("sidebar_split"))
         side_header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
-        side_header.set_title_widget(switcher)
-        sidebar = Adw.ToolbarView(content=self.side_stack)
+        side_header.set_title_widget(Gtk.Label(label="Downlight", css_classes=["heading"]))
+        sidebar = Adw.ToolbarView(content=self.side_paned)
         sidebar.add_top_bar(side_header)
 
         self.split = Adw.OverlaySplitView(sidebar=sidebar, content=content, min_sidebar_width=220,
@@ -171,8 +183,8 @@ class DownlightWindow(Adw.ApplicationWindow):
         self.add_breakpoint(bp)
 
         # ---- drag and drop files, folders and links onto the window
-        drop = Gtk.DropTarget.new(Gdk_FileList(), Gdk_DragAction_COPY())
-        drop.set_gtypes([Gdk_FileList(), GObject.TYPE_STRING])
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.set_gtypes([Gdk.FileList, GObject.TYPE_STRING])
         drop.connect("drop", self._on_drop)
         self.add_controller(drop)
 
@@ -415,7 +427,10 @@ class DownlightWindow(Adw.ApplicationWindow):
             return store
 
         tree = Gtk.TreeListModel.new(root, False, False, children)
-        self.files_view.set_model(Gtk.NoSelection(model=tree))
+        selection = Gtk.SingleSelection(autoselect=False, can_unselect=True)
+        selection.set_model(tree)  # after autoselect is off, or the first row starts selected
+        selection.set_selected(Gtk.INVALID_LIST_POSITION)
+        self.files_view.set_model(selection)
         if not entries:
             self.files_status.set_title("No Markdown Files")
             self.files_status.set_description("There are no Markdown files here.")
@@ -431,6 +446,12 @@ class DownlightWindow(Adw.ApplicationWindow):
         click = Gtk.GestureClick(button=2)
         click.connect("released", self._on_file_middle_click, item)
         expander.add_controller(click)
+        menu_click = Gtk.GestureClick(button=3)
+        menu_click.connect("pressed", self._on_file_right_click, item, expander)
+        expander.add_controller(menu_click)
+        long_press = Gtk.GestureLongPress(touch_only=True)
+        long_press.connect("pressed", lambda g, x, y: self._on_file_right_click(g, 1, x, y, item, expander))
+        expander.add_controller(long_press)
         item.set_child(expander)
 
     def _file_row_bind(self, _factory, item) -> None:
@@ -447,12 +468,64 @@ class DownlightWindow(Adw.ApplicationWindow):
         expander.set_tooltip_text(entry.location.display())
 
     def _on_file_activated(self, view, position) -> None:
+        """A double click or Enter: folders open and close, documents open in a new tab."""
         row = view.get_model().get_item(position)
         entry = row.get_item().entry
         if entry.is_dir:
             row.set_expanded(not row.get_expanded())
             return
-        self._open_entry(entry, new_tab=False)
+        self._open_entry(entry, new_tab=True)
+
+    def _on_file_right_click(self, gesture, _n, x, y, list_item, widget) -> None:
+        row = list_item.get_item()
+        if row is None:
+            return
+        entry = row.get_item().entry
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        self.files_view.get_model().select_item(list_item.get_position(), True)
+        self._file_menu_entry = entry
+        menu = Gio.Menu()
+        if entry.is_dir:
+            menu.append("Collapse" if row.get_expanded() else "Expand", "win.file-toggle")
+            if entry.location.kind == "file":
+                menu.append("Open README in New Tab", "win.file-open-new-tab")
+        else:
+            menu.append("Open in New Tab", "win.file-open-new-tab")
+            menu.append("Open in This Tab", "win.file-open-here")
+        section = Gio.Menu()
+        section.append("Copy Location", "win.file-copy-location")
+        menu.append_section(None, section)
+        self._file_menu_row = row
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_has_arrow(False)
+        popover.set_halign(Gtk.Align.START)
+        popover.set_parent(widget)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(rect)
+        popover.connect("closed", lambda p: GLib.idle_add(p.unparent))
+        popover.popup()
+
+    def _file_menu_open(self, new_tab: bool) -> None:
+        entry = self._file_menu_entry
+        if entry is None:
+            return
+        if entry.is_dir:
+            self.open_location(entry.location, new_tab=True, folder=True)
+        else:
+            self._open_entry(entry, new_tab=new_tab)
+
+    def _file_menu_toggle(self) -> None:
+        row = getattr(self, "_file_menu_row", None)
+        if row is not None:
+            row.set_expanded(not row.get_expanded())
+
+    def _file_menu_copy(self) -> None:
+        entry = self._file_menu_entry
+        if entry:
+            loc = entry.location
+            self.get_clipboard().set(loc.path if loc.kind == "file" else loc.web_url())
+            self.toast("Location copied")
 
     def _on_file_middle_click(self, _gesture, _n, _x, _y, list_item) -> None:
         row = list_item.get_item()
@@ -464,7 +537,7 @@ class DownlightWindow(Adw.ApplicationWindow):
             Gtk.FileLauncher.new(Gio.File.new_for_path(entry.location.path)).launch(self, None, None)
             return
         if new_tab:
-            self._on_open_request(self.tab, (entry.location, ""), True)
+            self.open_location(entry.location, new_tab=True)  # selected, so you see it straight away
         else:
             self.tab.open(entry.location)
             if self.split.get_collapsed():
@@ -549,10 +622,14 @@ class DownlightWindow(Adw.ApplicationWindow):
         add("copy-location", self._copy_location, ["<Ctrl><Shift>c"])
         add("open-in-browser", self._open_in_browser)
         add("toggle-sidebar", lambda: self.split.set_show_sidebar(not self.split.get_show_sidebar()), ["F9"])
-        add("show-outline", lambda: (self.split.set_show_sidebar(True),
-                                     self.side_stack.set_visible_child_name("outline")), ["<Ctrl><Shift>l"])
-        add("show-files", lambda: (self.split.set_show_sidebar(True),
-                                   self.side_stack.set_visible_child_name("files")), ["<Ctrl><Shift>e"])
+        add("show-outline", lambda: (self.split.set_show_sidebar(True), self.outline_list.grab_focus()),
+            ["<Ctrl><Shift>l"])
+        add("show-files", lambda: (self.split.set_show_sidebar(True), self.files_view.grab_focus()),
+            ["<Ctrl><Shift>e"])
+        add("file-open-new-tab", lambda: self._file_menu_open(True))
+        add("file-open-here", lambda: self._file_menu_open(False))
+        add("file-toggle", self._file_menu_toggle)
+        add("file-copy-location", self._file_menu_copy)
         add("show-help-overlay", self._show_shortcuts, ["<Ctrl>question"])
 
         vs = Gio.SimpleAction.new_stateful("view-source", None, GLib.Variant.new_boolean(False))
@@ -671,7 +748,6 @@ class DownlightWindow(Adw.ApplicationWindow):
             if folder and folder.get_path():
                 self.open_location(Location.file(folder.get_path()), new_tab=True, folder=True)
                 self.split.set_show_sidebar(True)
-                self.side_stack.set_visible_child_name("files")
         dialog.select_folder(self, None, done)
 
     def _open_location_dialog(self, kind: str) -> None:
@@ -782,20 +858,11 @@ class DownlightWindow(Adw.ApplicationWindow):
         self._closing = True
         s = self.app.settings
         width, height = self.get_default_size()
-        s.data.update(window_width=width, window_height=height, sidebar_visible=self.split.get_show_sidebar())
+        s.data.update(window_width=width, window_height=height, sidebar_visible=self.split.get_show_sidebar(),
+                      sidebar_split=self.side_paned.get_position())
         others = [w for w in self.app.get_windows() if isinstance(w, DownlightWindow) and w is not self]
         if not others:  # the last window's tabs come back next time
             s.data["open_tabs"] = self.open_tab_keys()
         s.save()
         return False
 
-
-# Small helpers so the drop target lines read clearly.
-def Gdk_FileList():  # noqa: N802
-    from gi.repository import Gdk
-    return Gdk.FileList
-
-
-def Gdk_DragAction_COPY():  # noqa: N802
-    from gi.repository import Gdk
-    return Gdk.DragAction.COPY

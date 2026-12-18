@@ -19,7 +19,7 @@ GROUPS = [
         ("<Ctrl><Shift>c", "Copy location"),
     ]),
     ("Sidebar", [
-        ("F9", "Show or hide the sidebar"), ("<Ctrl><Shift>l", "Outline"), ("<Ctrl><Shift>e", "Files"),
+        ("F9", "Show or hide the sidebar"), ("<Ctrl><Shift>e", "Go to the file tree"), ("<Ctrl><Shift>l", "Go to the outline"),
     ]),
 ]
 

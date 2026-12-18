@@ -21,6 +21,7 @@ DEFAULTS = {
     "window_width": 1100,
     "window_height": 760,
     "sidebar_visible": True,
+    "sidebar_split": 340,
 }
 
 
