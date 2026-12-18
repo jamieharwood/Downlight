@@ -37,6 +37,8 @@ Downlight is a calm, fast Markdown reader for the Linux desktop. Point it at a R
 
 * Tabs, each with its own back and forward history. Middle-click or Ctrl-click a link to open it in a new one
 * An outline of the headings that follows you as you scroll
+* Night Reading: red on black, with no green or blue light anywhere in the window, to keep your night vision at the telescope or in a dark room
+* Your tabs, and the one you were reading, come back next time (you can turn this off)
 * Find in page, zoom, light and dark styles, and the raw source one keystroke away
 * Print, save as PDF or export to HTML
 
@@ -57,6 +59,7 @@ Downlight reads files in your home folder and on drives mounted under /media, /m
 | Screenshot 1 | `screenshots/1-light-document.png`: a document with its outline, alerts, task list and table |
 | Screenshot 2 | `screenshots/2-dark-math-diagrams.png`: maths, diagrams and highlighted code in the dark style |
 | Screenshot 3 | `screenshots/3-dark-github-repo.png`: browsing a GitHub repository |
+| Screenshot 4 | `screenshots/4-night-reading.png`: Night Reading, red on black |
 
 Screenshots are taken from the real app with `tools/screenshot.py` and the documents in `examples/`.
 

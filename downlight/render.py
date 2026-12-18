@@ -296,9 +296,12 @@ def pygments_css() -> str:
         except ClassNotFound:
             dark_fmt = HtmlFormatter(style="monokai")
         dark = dark_fmt.get_style_defs(':root[data-theme="dark"] .highlight')
+        # Paper is white whatever the screen shows, so printing always uses the light colours.
+        printed = HtmlFormatter(style="default").get_style_defs(':root[data-theme] .highlight')
         # The block background comes from our own stylesheet.
         strip = re.compile(r"^.*\.highlight \{ background: [^}]*\}\s*$", re.M)
-        _PYGMENTS_CSS = strip.sub("", light) + "\n" + strip.sub("", dark)
+        _PYGMENTS_CSS = (strip.sub("", light) + "\n" + strip.sub("", dark) +
+                         "\n@media print {\n" + strip.sub("", printed) + "\n}\n")
     return _PYGMENTS_CSS
 
 
@@ -307,8 +310,14 @@ def vendor_available(name: str) -> bool:
 
 
 def page(rendered: Rendered, *, theme: str = "light", base: str = "", restore_y: float = 0,
-         title: str = "", for_export: bool = False, extra_css: str = "") -> str:
-    """A complete HTML document for the WebView (or, with ``for_export``, a standalone file)."""
+         title: str = "", for_export: bool = False, extra_css: str = "", night_dim: float = 0.7) -> str:
+    """A complete HTML document for the WebView (or, with ``for_export``, a standalone file).
+
+    ``theme`` is "light", "dark" or "night" (Night Reading: the dark page seen through a red filter).
+    """
+    night = theme == "night" and not for_export
+    if theme == "night":
+        theme = "dark"
     nonce = secrets.token_urlsafe(16)
     css = _read_asset("downlight.css") + "\n" + pygments_css() + "\n" + extra_css
     head = ['<meta charset="utf-8">']
@@ -325,14 +334,20 @@ def page(rendered: Rendered, *, theme: str = "light", base: str = "", restore_y:
             scripts.append('<script src="downlight://vendor/katex/katex.min.js"></script>')
         if rendered.has_mermaid and vendor_available("mermaid"):
             scripts.append('<script src="downlight://vendor/mermaid/mermaid.min.js"></script>')
-        config = json.dumps({"restoreY": restore_y, "theme": theme})
+        config = json.dumps({"restoreY": restore_y, "theme": "night" if night else theme})
         scripts.append(f'<script nonce="{nonce}">window.DOWNLIGHT={config};\n{_read_asset("downlight.js")}</script>')
     if base:
         head.append(f'<base href="{html.escape(base)}">')
     head.append(f"<title>{html.escape(title or rendered.title or 'Downlight')}</title>")
     head.append(f"<style>{css}</style>")
-    return (f'<!DOCTYPE html>\n<html data-theme="{theme}"><head>{"".join(head)}</head>'
-            f'<body><article class="markdown-body">{rendered.body}</article>{"".join(scripts)}</body></html>')
+    attrs = f'data-theme="{theme}"'
+    if night:
+        attrs += f' data-night="" style="--night-dim:{min(1.0, max(0.2, float(night_dim))):.2f}"'
+    # The night filter sits over everything and multiplies by red, so no green or blue light gets out.
+    overlay = "" if for_export else '<div class="night-filter" aria-hidden="true"></div>'
+    return (f'<!DOCTYPE html>\n<html {attrs}><head>{"".join(head)}</head>'
+            f'<body><article class="markdown-body">{rendered.body}</article>{overlay}{"".join(scripts)}'
+            '</body></html>')
 
 
 def export_page(article_html: str, *, theme: str, title: str) -> str:
@@ -343,6 +358,7 @@ def export_page(article_html: str, *, theme: str, title: str) -> str:
         with open(katex_css, encoding="utf-8") as fh:
             extra = re.sub(r"@font-face\{[^}]*\}", "", fh.read())
     shell = Rendered(article_html, title=title)
+    theme = "dark" if theme == "night" else theme  # an exported file never carries the red filter
     out = page(shell, theme=theme, title=title, for_export=True, extra_css=extra)
     # The document's own raw HTML may hold scripts; an exported file must not run them.
     out = out.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" '

@@ -1,6 +1,6 @@
-"""The keyboard shortcuts window."""
+"""The keyboard shortcuts window: libadwaita's dialog (1.8 and later), else GTK's older window."""
 
-from gi.repository import Gtk
+from gi.repository import Adw, Gtk
 
 GROUPS = [
     ("Tabs and Windows", [
@@ -18,8 +18,9 @@ GROUPS = [
         ("<Ctrl>0", "Reset zoom"), ("<Ctrl>p", "Print or save as PDF"), ("<Ctrl><Shift>s", "Export as HTML"),
         ("<Ctrl><Shift>c", "Copy location"),
     ]),
-    ("Sidebar", [
-        ("F9", "Show or hide the sidebar"), ("<Ctrl><Shift>e", "Go to the file tree"), ("<Ctrl><Shift>l", "Go to the outline"),
+    ("View", [
+        ("<Ctrl><Shift>n", "Night Reading on or off"), ("F9", "Show or hide the sidebar"),
+        ("<Ctrl><Shift>e", "Go to the file tree"), ("<Ctrl><Shift>l", "Go to the outline"),
     ]),
 ]
 
@@ -36,3 +37,18 @@ def shortcuts_window() -> Gtk.ShortcutsWindow:
           + "".join(groups) + "</object></child></object></interface>")
     builder = Gtk.Builder.new_from_string(ui, -1)
     return builder.get_object("w")
+
+
+def show_shortcuts(parent: Gtk.Window) -> None:
+    if hasattr(Adw, "ShortcutsDialog"):
+        dialog = Adw.ShortcutsDialog()
+        for title, items in GROUPS:
+            section = Adw.ShortcutsSection(title=title)
+            for accel, label in items:
+                section.add(Adw.ShortcutsItem(title=label, accelerator=accel))
+            dialog.add(section)
+        dialog.present(parent)
+        return
+    win = shortcuts_window()
+    win.set_transient_for(parent)
+    win.present()

@@ -15,7 +15,7 @@ gi.require_version("WebKit", "6.0")
 gi.require_version("Soup", "3.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Soup, WebKit  # noqa: E402
 
-from . import render, sources  # noqa: E402
+from . import file_portal, render, sources  # noqa: E402
 from .sources import Location, NoReadme, SourceError  # noqa: E402
 
 _scheme_registered = False
@@ -103,6 +103,7 @@ class DocumentTab(Gtk.Box):
         self._monitor: Gio.FileMonitor | None = None
         self._reload_source = 0
         self._theme = "light"
+        self._night_dim = 0.7
 
         # Find bar
         self.search_entry = Gtk.SearchEntry(placeholder_text="Find in document", hexpand=True)
@@ -325,7 +326,7 @@ class DocumentTab(Gtk.Box):
         base = sources.base_uri(self.document.location)
         self._loading_base = base
         html = render.page(self.rendered, theme=self._theme, base=base, restore_y=restore_y,
-                           title=self.doc_title)
+                           title=self.doc_title, night_dim=self._night_dim)
         self.webview.load_html(html, base)
 
     def reload(self) -> None:
@@ -420,17 +421,19 @@ class DocumentTab(Gtk.Box):
 
     # ------------------------------------------------------------------ view
 
-    def set_theme(self, theme: str) -> None:
-        if theme == self._theme:
+    def set_theme(self, theme: str, night_dim: float = 0.7) -> None:
+        """``theme`` is "light", "dark" or "night"."""
+        if theme == self._theme and night_dim == self._night_dim:
             return
-        self._theme = theme
+        diagrams_change = (theme == "light") != (self._theme == "light")
+        self._theme, self._night_dim = theme, night_dim
         rgba = Gdk.RGBA()
-        rgba.parse("#1e1e1e" if theme == "dark" else "#ffffff")
+        rgba.parse({"dark": "#1e1e1e", "night": "#000000"}.get(theme, "#ffffff"))
         self.webview.set_background_color(rgba)
-        if self.rendered and self.rendered.has_mermaid:
+        if diagrams_change and self.rendered and self.rendered.has_mermaid:
             self._eval("window.downlight.scrollY()", lambda y: self._show_rendered(y or 0))
         else:
-            self._eval(f"window.downlight && window.downlight.setTheme({json.dumps(theme)})")
+            self._eval(f"window.downlight && window.downlight.setTheme({json.dumps(theme)}, {night_dim:.2f})")
 
     def set_view_source(self, enabled: bool) -> None:
         self.view_source = enabled
@@ -502,20 +505,26 @@ class DocumentTab(Gtk.Box):
             if article is None:
                 return
             out = render.export_page(article, theme=self._theme, title=self.doc_title)
-            dialog = Gtk.FileDialog(title="Export as HTML",
-                                    initial_name=os.path.splitext(self.document.location.name)[0] + ".html")
+            name = os.path.splitext(self.document.location.name)[0] + ".html"
 
-            def saved(d, res):
-                try:
-                    f = d.save_finish(res)
-                except GLib.Error:
-                    return
+            def write(f: Gio.File) -> None:
                 try:
                     f.replace_contents(out.encode("utf-8"), None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None)
                     self.emit("toast", f"Exported {f.get_basename()}")
                 except GLib.Error as e:
                     self.emit("toast", f"Could not save: {e.message}")
-            dialog.save(parent, None, saved)
+
+            if self.app.use_file_portal:
+                file_portal.save_file(parent, "Export as HTML", name,
+                                      lambda path: path and write(Gio.File.new_for_path(path)))
+                return
+
+            def saved(d, res):
+                try:
+                    write(d.save_finish(res))
+                except GLib.Error:
+                    return
+            Gtk.FileDialog(title="Export as HTML", initial_name=name).save(parent, None, saved)
 
         self._eval("window.downlight.article()", got_article)
 

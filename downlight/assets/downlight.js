@@ -41,7 +41,15 @@
   }
 
   window.downlight = {
-    setTheme: function (theme) { root.dataset.theme = theme; },
+    setTheme: function (theme, dim) {
+      root.dataset.theme = theme === "night" ? "dark" : theme;
+      if (theme === "night") {
+        root.dataset.night = "";
+        root.style.setProperty("--night-dim", String(dim));
+      } else {
+        delete root.dataset.night;
+      }
+    },
     scrollToAnchor: function (id) {
       var el = document.getElementById(id);
       if (el) { el.scrollIntoView({ block: "start" }); }

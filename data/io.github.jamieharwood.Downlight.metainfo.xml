@@ -28,6 +28,8 @@
       <li>Tabs, each with its own back and forward history</li>
       <li>An outline of the headings that follows you as you scroll</li>
       <li>Find in page, zoom, light and dark styles, and the raw source one keystroke away</li>
+      <li>Night Reading: red on black, with no green or blue light anywhere in the window, to keep your night vision at the telescope or in a dark room</li>
+      <li>Your tabs, and the one you were reading, come back next time (you can turn this off)</li>
       <li>Print, save as PDF or export to HTML</li>
     </ul>
     <p>No account and no tracking. Downlight only goes online for the pages and repositories
@@ -50,6 +52,10 @@
     <screenshot>
       <caption>Browsing a GitHub repository</caption>
       <image>https://raw.githubusercontent.com/jamieharwood/Downlight/main/store/screenshots/3-dark-github-repo.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Night Reading keeps every pixel red, for reading in the dark</caption>
+      <image>https://raw.githubusercontent.com/jamieharwood/Downlight/main/store/screenshots/4-night-reading.png</image>
     </screenshot>
   </screenshots>
   <branding>

@@ -26,6 +26,8 @@ description: |
   * Tabs, each with its own back and forward history. Middle-click or Ctrl-click a link to open it in a new one
   * An outline of the headings that follows you as you scroll
   * Find in page, zoom, light and dark styles, and the raw source one keystroke away
+  * Night Reading: red on black, with no green or blue light anywhere in the window, to keep your night vision at the telescope or in a dark room
+  * Your tabs, and the one you were reading, come back next time (you can turn this off)
   * Print, save as PDF or export to HTML
 
   **Private by design**
@@ -62,11 +64,18 @@ apps:
       - network # web URLs and the GitHub API
       - home # local Markdown files and folders
       - removable-media # drives mounted under /media, /mnt and /run/media
+      - network-status # lets WebKit ask the desktop portal whether the network is up
     environment:
       # gnome-core26 ships PyGObject for Python 3.14, built against its own GLib and typelibs,
       # so its gi is found first. The staged python3-gi is a fallback: the extension's cleanup
       # part removes any .so the gnome-core26 SDK also has, which may include gi/_gi.
       PYTHONPATH: $SNAP/app:$SNAP/gnome-platform/usr/lib/python3/dist-packages:$SNAP/usr/lib/python3/dist-packages
+
+# WebKit reads /etc/machine-info to tell desktops from phones and tablets, and falls back to
+# /sys files that strict confinement refuses (a warning each time a page process starts).
+layout:
+  /etc/machine-info:
+    bind-file: $SNAP/etc/machine-info
 
 parts:
   # PyGObject and the Markdown parser from the Ubuntu archive, for core26's Python 3.14.
@@ -117,6 +126,7 @@ parts:
       - app
       - usr/share/applications
       - usr/share/metainfo
+      - etc/machine-info
     override-build: |
       craftctl default
       # The vendor files come from the katex and mermaid parts; a local copy from
@@ -129,4 +139,5 @@ parts:
         "$CRAFT_PART_INSTALL/usr/share/applications/io.github.jamieharwood.Downlight.desktop"
       install -Dm644 data/io.github.jamieharwood.Downlight.metainfo.xml \
         "$CRAFT_PART_INSTALL/usr/share/metainfo/io.github.jamieharwood.Downlight.metainfo.xml"
+      install -Dm644 snap/local/machine-info "$CRAFT_PART_INSTALL/etc/machine-info"
       find "$CRAFT_PART_INSTALL" -name __pycache__ -prune -exec rm -rf {} +

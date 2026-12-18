@@ -13,7 +13,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import APP_ID, APP_NAME, __version__  # noqa: E402
 from .render import ASSETS  # noqa: E402
-from . import single_instance  # noqa: E402
+from . import file_portal, night, single_instance  # noqa: E402
 from .settings import Settings  # noqa: E402
 from .sources import GitHub, Location, SourceError  # noqa: E402
 from .tab import register_asset_scheme  # noqa: E402
@@ -30,6 +30,7 @@ class DownlightApp(Adw.Application):
             flags |= Gio.ApplicationFlags.NON_UNIQUE
         super().__init__(application_id=APP_ID, flags=flags)
         self.listener = None
+        self._use_file_portal: bool | None = None
         self.add_main_option("new-window", ord("n"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              "Open a new window", None)
         self.add_main_option("version", ord("v"), GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
@@ -64,9 +65,19 @@ class DownlightApp(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        sm = Adw.StyleManager.get_default()
-        sm.set_color_scheme(SCHEMES.get(self.settings.get("color_scheme"), Adw.ColorScheme.DEFAULT))
-        sm.connect("notify::dark", lambda *_: self._apply_theme())
+        self._night_provider: Gtk.CssProvider | None = None
+        scheme = self.settings.get("color_scheme")
+        style = Gio.SimpleAction.new_stateful("style", GLib.VariantType.new("s"),
+                                              GLib.Variant("s", scheme if scheme in SCHEMES else "system"))
+        style.connect("change-state", lambda a, v: self.set_style(v.get_string()))
+        self.add_action(style)
+        night_action = Gio.SimpleAction.new_stateful("night-mode", None,
+                                                     GLib.Variant("b", bool(self.settings.get("night_mode"))))
+        night_action.connect("change-state", lambda a, v: self.set_night(v.get_boolean()))
+        self.add_action(night_action)
+        self.set_accels_for_action("app.night-mode", ["<Ctrl><Shift>n"])
+        Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._apply_theme())
+        self._apply_style()
 
         for name, cb, accels in (("new-window", lambda: self.new_window(), ["<Ctrl>n"]),
                                  ("preferences", self.show_preferences, ["<Ctrl>comma"]),
@@ -81,12 +92,65 @@ class DownlightApp(Adw.Application):
 
     @property
     def theme(self) -> str:
+        """The document theme: "light", "dark" or "night" (Night Reading)."""
+        if self.settings.get("night_mode"):
+            return "night"
         return "dark" if Adw.StyleManager.get_default().get_dark() else "light"
+
+    @property
+    def use_file_portal(self) -> bool:
+        """Inside the snap, open and save through the portal directly (see file_portal)."""
+        if self._use_file_portal is None:
+            self._use_file_portal = single_instance.in_snap() and file_portal.available()
+        return self._use_file_portal
+
+    @property
+    def night_dim(self) -> float:
+        return night.clamp_dim(self.settings.get("night_brightness"))
+
+    def set_style(self, key: str) -> None:
+        """Follow System, Light or Dark. Picking one also leaves Night Reading."""
+        if key not in SCHEMES:
+            return
+        self.settings.set("color_scheme", key)
+        self.lookup_action("style").set_state(GLib.Variant("s", key))
+        if self.settings.get("night_mode"):
+            self.set_night(False)
+        else:
+            self._apply_style()
+
+    def set_night(self, on: bool) -> None:
+        self.settings.set("night_mode", bool(on))
+        self.lookup_action("night-mode").set_state(GLib.Variant("b", bool(on)))
+        self._apply_style()
+
+    def set_night_brightness(self, value: float) -> None:
+        self.settings.set("night_brightness", night.clamp_dim(value))
+        if self.settings.get("night_mode"):
+            self._apply_style()
+
+    def _apply_style(self) -> None:
+        sm = Adw.StyleManager.get_default()
+        display = Gdk.Display.get_default()
+        if self._night_provider is not None:
+            Gtk.StyleContext.remove_provider_for_display(display, self._night_provider)
+            self._night_provider = None
+        if self.settings.get("night_mode"):
+            sm.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+            # libadwaita 1.6 moved its colours to CSS variables; 1.5 uses @define-color.
+            modern = (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 6)
+            self._night_provider = Gtk.CssProvider()
+            self._night_provider.load_from_string(night.chrome_css(self.night_dim, modern))
+            Gtk.StyleContext.add_provider_for_display(display, self._night_provider,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        else:
+            sm.set_color_scheme(SCHEMES.get(self.settings.get("color_scheme"), Adw.ColorScheme.DEFAULT))
+        self._apply_theme()
 
     def _apply_theme(self) -> None:
         for w in self.get_windows():
             if isinstance(w, DownlightWindow):
-                w.apply_theme(self.theme)
+                w.apply_theme(self.theme, self.night_dim)
 
     def windows(self) -> list[DownlightWindow]:
         return [w for w in self.get_windows() if isinstance(w, DownlightWindow)]
@@ -132,13 +196,28 @@ class DownlightApp(Adw.Application):
                 print(f"downlight: {e}", file=sys.stderr)
         wins = self.windows()
         if new_window or not wins:
-            win = self.new_window(restore=not locs and not new_window)
+            # The first window brings back last session's tabs (if Restore Tabs is on), even when
+            # Downlight was started to open a file; the file then opens alongside them.
+            win = self.new_window(restore=not new_window)
         else:
             win = self.get_active_window() if isinstance(self.get_active_window(), DownlightWindow) else wins[0]
             win.present()
         for loc in locs:
             folder = (loc.kind == "file" and os.path.isdir(loc.path)) or (loc.kind == "github" and not loc.is_markdown())
-            win.open_location(loc, new_tab=True, folder=folder)
+            page = None if folder else win.page_showing(loc)
+            if page is not None:  # already open (restored, or opened before): show that tab
+                win.tab_view.set_selected_page(page)
+            else:
+                win.open_location(loc, new_tab=True, folder=folder)
+
+    def _restore_tabs_changed(self, on: bool) -> None:
+        if on:  # start remembering straight away
+            win = self.get_active_window()
+            if isinstance(win, DownlightWindow):
+                win._schedule_remember_tabs()
+        else:  # forget the saved list, so nothing of it stays on disk
+            self.settings.data.update(open_tabs=[], open_tab_selected=0)
+            self.settings.save()
 
     def quit_all(self) -> None:
         for w in self.windows():
@@ -172,12 +251,23 @@ class DownlightApp(Adw.Application):
         keys = ["system", "light", "dark"]
         scheme.set_selected(keys.index(s.get("color_scheme")) if s.get("color_scheme") in keys else 0)
 
+        night_row = Adw.SwitchRow(title="Night Reading", active=bool(s.get("night_mode")),
+                                  subtitle="Red on black, to keep your night vision (Ctrl+Shift+N)")
+        dim_row = Adw.SpinRow.new_with_range(night.MIN_DIM * 100, night.MAX_DIM * 100, 5)
+        dim_row.set_title("Night Brightness")
+        dim_row.set_subtitle("Percent. Lower is kinder to dark-adapted eyes")
+        dim_row.set_value(round(self.night_dim * 100))
+
         def scheme_changed(row, _p):
-            key = keys[row.get_selected()]
-            s.set("color_scheme", key)
-            Adw.StyleManager.get_default().set_color_scheme(SCHEMES[key])
+            self.set_style(keys[row.get_selected()])
+            night_row.set_active(False)
         scheme.connect("notify::selected", scheme_changed)
+        night_row.connect("notify::active", lambda r, _p: r.get_active() != bool(s.get("night_mode"))
+                          and self.set_night(r.get_active()))
+        dim_row.connect("notify::value", lambda r, _p: self.set_night_brightness(r.get_value() / 100))
         look.add(scheme)
+        look.add(night_row)
+        look.add(dim_row)
         zoom = Adw.SpinRow.new_with_range(30, 300, 10)
         zoom.set_title("Text Size")
         zoom.set_subtitle("Percent")
@@ -190,9 +280,11 @@ class DownlightApp(Adw.Application):
         for key, title, subtitle in (
                 ("live_reload", "Reload on Change", "Refresh local documents when they are saved"),
                 ("show_all_files", "Show All Files", "List every file in the sidebar, not just Markdown"),
-                ("restore_tabs", "Restore Tabs", "Reopen the last window's tabs at start-up")):
+                ("restore_tabs", "Restore Tabs", "Reopen your tabs, and the one you were reading, next time Downlight starts")):
             row = Adw.SwitchRow(title=title, subtitle=subtitle, active=bool(s.get(key)))
             row.connect("notify::active", lambda r, _p, k=key: s.set(k, r.get_active()))
+            if key == "restore_tabs":
+                row.connect("notify::active", lambda r, _p: self._restore_tabs_changed(r.get_active()))
             behaviour.add(row)
         page.add(behaviour)
 
@@ -219,10 +311,36 @@ class DownlightApp(Adw.Application):
         dialog.present(self.get_active_window())
 
 
+# Messages a strict snap prints that are about the sandbox, not about Downlight. Each is matched
+# exactly, so anything else, including other warnings from the same libraries, is still shown.
+#  * GTK's accessibility code asks org.freedesktop.portal.Flatpak for its version whenever it
+#    runs sandboxed; that portal only exists under Flatpak.
+SANDBOX_NOISE = (
+    "Unable to retrieve the Flatpak portal version: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown",
+)
+
+
+def _quiet_sandbox_noise() -> None:
+    def writer(level, fields, _n_fields, _user_data):
+        try:
+            text = GLib.log_writer_format_fields(level, fields, False)
+        except (TypeError, ValueError):
+            text = ""
+        if any(noise in text for noise in SANDBOX_NOISE):
+            return GLib.LogWriterOutput.HANDLED
+        return GLib.log_writer_default(level, fields, None)
+    try:
+        GLib.log_set_writer_func(writer, None)
+    except (AttributeError, TypeError, GLib.Error):
+        pass
+
+
 def main() -> int:
     local_only = {"--version", "-v", "--help", "-h", "--help-all", "--help-gapplication"}
     if single_instance.in_snap() and not local_only & set(sys.argv[1:]):
         if single_instance.forward(sys.argv[1:], os.getcwd()):
             return 0
+    if single_instance.in_snap():
+        _quiet_sandbox_noise()
     app = DownlightApp()
     return app.run(sys.argv)

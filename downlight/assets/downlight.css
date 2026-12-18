@@ -71,7 +71,38 @@ pre.mermaid { background: transparent; text-align: center; }
 .footnotes { font-size: .875em; color: var(--muted); border-top: 1px solid var(--border); margin-top: 32px; padding-top: 8px; }
 .footnotes-sep { display: none; }
 details summary { cursor: pointer; }
+/* Night Reading: a dark page seen through red. The multiply layer keeps only the red channel,
+   so green and blue are zero everywhere, whatever colours a document uses. */
+.night-filter { display: none; }
+:root[data-night] {
+  --fg: #f2f2f2; --muted: #a6a6a6; --bg: #000000; --subtle: #0c0c0c; --border: #3a3a3a;
+  --link: #f2f2f2; --code-bg: #101010; --mark: #5c5c5c;
+  --note: #d9d9d9; --tip: #d9d9d9; --important: #d9d9d9; --warning: #d9d9d9; --caution: #d9d9d9;
+  background: #000;
+}
+:root[data-night] a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+:root[data-night] img, :root[data-night] svg, :root[data-night] video,
+:root[data-night] canvas, :root[data-night] picture { filter: grayscale(1); }
+:root[data-night] .night-filter {
+  display: block; position: fixed; inset: -4px; z-index: 2147483647; pointer-events: none;
+  background: rgb(calc(255 * var(--night-dim, .7)), 0, 0); mix-blend-mode: multiply;
+}
+:root[data-night]::-webkit-scrollbar { width: 12px; height: 12px; background: #000; }
+:root[data-night]::-webkit-scrollbar-thumb {
+  background: rgb(calc(120 * var(--night-dim, .7)), 0, 0); border-radius: 6px; border: 3px solid #000;
+}
+:root[data-night]::-webkit-scrollbar-corner { background: #000; }
+
 @media print {
+  :root, :root[data-theme="dark"], :root[data-night] {
+    color-scheme: light;
+    --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --subtle: #f6f8fa; --border: #d1d9e0;
+    --link: #0969da; --code-bg: #f6f8fa; --mark: #fff8c5;
+    --note: #0969da; --tip: #1a7f37; --important: #8250df; --warning: #9a6700; --caution: #d1242f;
+  }
+  .night-filter { display: none !important; }
+  :root[data-night] img, :root[data-night] svg, :root[data-night] video,
+  :root[data-night] canvas, :root[data-night] picture { filter: none; }
   .markdown-body { max-width: none; padding: 0; }
   .code-head, .header-anchor { display: none !important; }
   pre, .code-block { white-space: pre-wrap; break-inside: avoid; }

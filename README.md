@@ -12,7 +12,10 @@ A tabbed Markdown viewer for the Ubuntu desktop, built with Python, GTK4, libadw
 - KaTeX maths and Mermaid diagrams
 - A sidebar with the file tree on top and the document's outline underneath; double-click a file, or right-click it and choose Open in New Tab, to open it in a new tab
 - Find in page and zoom
-- Light and dark styles, following the desktop
+- Light and dark styles (or follow the desktop), from the main menu
+- Night Reading: red on black, with no green or blue light anywhere in the window, to keep your night vision at the telescope or in a dark room. Turn it on with the moon button or Ctrl+Shift+N, and set its brightness in Preferences
+- Your tabs, and the one you were reading, come back next time (you can turn this off)
+- One click on a file in the tree brings its tab to the front if it is already open
 - Print, save as PDF and export to HTML
 
 ## Running from source
@@ -56,6 +59,7 @@ Anonymous GitHub API calls are limited to 60 an hour. To read private repositori
 | Alt+← / Alt+→ | Back / forward |
 | Ctrl+U | View source |
 | Ctrl++ / Ctrl+− / Ctrl+0 | Zoom in / out / reset |
+| Ctrl+Shift+N | Night Reading on or off |
 | F9 | Show or hide the sidebar |
 | Ctrl+Shift+E / Ctrl+Shift+L | Go to the file tree / the outline |
 | Ctrl+P | Print (or save as PDF) |

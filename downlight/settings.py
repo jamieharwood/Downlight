@@ -17,11 +17,14 @@ DEFAULTS = {
     "github_token": "",
     "restore_tabs": True,
     "open_tabs": [],
+    "open_tab_selected": 0,
     "recent": [],
     "window_width": 1100,
     "window_height": 760,
     "sidebar_visible": True,
     "sidebar_split": 340,
+    "night_mode": False,
+    "night_brightness": 0.7,
 }
 
 

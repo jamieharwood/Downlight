@@ -12,6 +12,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from . import APP_ID, sources  # noqa: E402
+from . import file_portal  # noqa: E402
+from .night_filter import NightFilter  # noqa: E402
 from .sources import Location, SourceError  # noqa: E402
 from .tab import DocumentTab  # noqa: E402
 
@@ -38,6 +40,10 @@ class DownlightWindow(Adw.ApplicationWindow):
         # ---- tabs
         self.tab_view = Adw.TabView(vexpand=True)
         self.tab_view.connect("notify::selected-page", self._on_selected_page)
+        self.tab_view.connect("notify::selected-page", lambda *_: self._schedule_remember_tabs())
+        self.tab_view.connect("notify::n-pages", lambda *_: self._schedule_remember_tabs())
+        self._remember_id = 0
+        self._restoring = False
         self.tab_view.connect("page-attached", self._on_page_attached)
         self.tab_view.connect("page-detached", self._on_page_detached)
         self.tab_view.connect("create-window", self._on_create_window)
@@ -77,6 +83,12 @@ class DownlightWindow(Adw.ApplicationWindow):
         sec.append("Open GitHub Repository…", "win.open-github")
         main_menu.append_section(None, sec)
         sec = Gio.Menu()
+        sec.append("Follow System Style", "app.style::system")
+        sec.append("Light", "app.style::light")
+        sec.append("Dark", "app.style::dark")
+        sec.append("Night Reading", "app.night-mode")
+        main_menu.append_section(None, sec)
+        sec = Gio.Menu()
         sec.append("Find…", "win.find")
         sec.append("Show Source", "win.view-source")
         zoom = Gio.Menu()
@@ -106,6 +118,8 @@ class DownlightWindow(Adw.ApplicationWindow):
         open_menu.append("Open GitHub Repository…", "win.open-github")
         open_btn = Adw.SplitButton(label="Open", menu_model=open_menu, action_name="win.open-file",
                                    tooltip_text="Open a Markdown file (Ctrl+O)")
+        header.pack_end(Gtk.ToggleButton(icon_name="weather-clear-night-symbolic", action_name="app.night-mode",
+                                         tooltip_text="Night Reading (Ctrl+Shift+N)"))
         header.pack_end(open_btn)
         header.pack_end(Gtk.Button(icon_name="tab-new-symbolic", action_name="win.new-tab",
                                    tooltip_text="New Tab (Ctrl+T)"))
@@ -176,7 +190,9 @@ class DownlightWindow(Adw.ApplicationWindow):
         self.split.set_show_sidebar(s.get("sidebar_visible"))
         self.split.bind_property("show-sidebar", self.sidebar_button, "active",
                                  GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL)
-        self.set_content(self.split)
+        self.night_filter = NightFilter(self.split)
+        self.set_content(self.night_filter)
+        self.night_filter.active = app.theme == "night"
 
         bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
         bp.add_setter(self.split, "collapsed", True)
@@ -193,11 +209,18 @@ class DownlightWindow(Adw.ApplicationWindow):
         app.settings.connect(self._on_setting)
 
         if restore and s.get("restore_tabs") and s.get("open_tabs"):
+            self._restoring = True
             for key in s.get("open_tabs"):
                 try:
                     self.open_location(Location.parse(key), new_tab=True)
                 except SourceError:
                     pass
+            n = self.tab_view.get_n_pages()
+            if n:
+                index = s.get("open_tab_selected")
+                self.tab_view.set_selected_page(
+                    self.tab_view.get_nth_page(index if isinstance(index, int) and 0 <= index < n else 0))
+            self._restoring = False
         if self.tab_view.get_n_pages() == 0:
             self.new_tab()
 
@@ -231,7 +254,7 @@ class DownlightWindow(Adw.ApplicationWindow):
 
     def _on_page_attached(self, _view, page, _pos) -> None:
         tab: DocumentTab = page.get_child()
-        tab.set_theme(self.app.theme)
+        tab.set_theme(self.app.theme, self.app.night_dim)
         ids = [
             (tab, tab.connect("changed", self._on_tab_changed)),
             (tab, tab.connect("outline-changed", self._on_tab_outline)),
@@ -285,7 +308,33 @@ class DownlightWindow(Adw.ApplicationWindow):
         if tab is self.tab:
             self._sync_header()
 
+    # Restore Tabs: the open tabs are saved as they change (not only at close), so they survive
+    # logging out or shutting down with Downlight still open.
+    def _schedule_remember_tabs(self) -> None:
+        if self._restoring or self._closing_all() or self._remember_id:
+            return
+        self._remember_id = GLib.timeout_add(1000, self._remember_tabs)
+
+    def _closing_all(self) -> bool:
+        return getattr(self, "_closing", False)
+
+    def _remember_tabs(self) -> bool:
+        self._remember_id = 0
+        s = self.app.settings
+        if not s.get("restore_tabs") or self._closing_all():
+            return False
+        wins = self.app.windows()
+        # With several windows, the one in front is the one that comes back.
+        if len(wins) > 1 and self.app.get_active_window() is not self:
+            return False
+        selected = self.tab_view.get_selected_page()
+        s.data["open_tabs"] = self.open_tab_keys()
+        s.data["open_tab_selected"] = self.tab_view.get_page_position(selected) if selected else 0
+        s.save()
+        return False
+
     def _on_tab_changed(self, tab) -> None:
+        self._schedule_remember_tabs()
         self._sync_page(tab)
 
     def _on_selected_page(self, *_args) -> None:
@@ -446,6 +495,9 @@ class DownlightWindow(Adw.ApplicationWindow):
         click = Gtk.GestureClick(button=2)
         click.connect("released", self._on_file_middle_click, item)
         expander.add_controller(click)
+        select_click = Gtk.GestureClick(button=1)
+        select_click.connect("released", self._on_file_single_click, item)
+        expander.add_controller(select_click)
         menu_click = Gtk.GestureClick(button=3)
         menu_click.connect("pressed", self._on_file_right_click, item, expander)
         expander.add_controller(menu_click)
@@ -475,6 +527,24 @@ class DownlightWindow(Adw.ApplicationWindow):
             row.set_expanded(not row.get_expanded())
             return
         self._open_entry(entry, new_tab=True)
+
+    def _on_file_single_click(self, _gesture, n_press, _x, _y, list_item) -> None:
+        """One click on a document that already has a tab brings that tab to the front."""
+        row = list_item.get_item()
+        if n_press != 1 or row is None or row.get_item().entry.is_dir:
+            return
+        page = self.page_showing(row.get_item().entry.location)
+        if page is not None and page is not self.tab_view.get_selected_page():
+            self.tab_view.set_selected_page(page)
+
+    def page_showing(self, loc: Location) -> Adw.TabPage | None:
+        key = loc.key()
+        for i in range(self.tab_view.get_n_pages()):
+            page = self.tab_view.get_nth_page(i)
+            shown = page.get_child().current_location()
+            if shown is not None and shown.key() == key:
+                return page
+        return None
 
     def _on_file_right_click(self, gesture, _n, x, y, list_item, widget) -> None:
         row = list_item.get_item()
@@ -709,6 +779,15 @@ class DownlightWindow(Adw.ApplicationWindow):
     # ---- dialogs
 
     def _open_file_dialog(self) -> None:
+        current = self.tab.current_location() if self.tab else None
+        start = os.path.dirname(current.path) if current and current.kind == "file" else None
+        if self.app.use_file_portal:
+            def chosen(paths: list[str]) -> None:
+                for path in paths:
+                    self.open_location(Location.file(path), new_tab=True)
+            file_portal.open_files(self, "Open Markdown Files",
+                                   [("Markdown", MARKDOWN_PATTERNS), ("All Files", ["*"])], start, chosen)
+            return
         dialog = Gtk.FileDialog(title="Open Markdown Files")
         filters = Gio.ListStore(item_type=Gtk.FileFilter)
         md = Gtk.FileFilter(name="Markdown")
@@ -722,9 +801,8 @@ class DownlightWindow(Adw.ApplicationWindow):
         filters.append(everything)
         dialog.set_filters(filters)
         dialog.set_default_filter(md)
-        current = self.tab.current_location() if self.tab else None
-        if current and current.kind == "file":
-            dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(current.path)))
+        if start:
+            dialog.set_initial_folder(Gio.File.new_for_path(start))
 
         def done(d, res):
             try:
@@ -738,6 +816,13 @@ class DownlightWindow(Adw.ApplicationWindow):
         dialog.open_multiple(self, None, done)
 
     def _open_folder_dialog(self) -> None:
+        def open_folder(path: str | None) -> None:
+            if path:
+                self.open_location(Location.file(path), new_tab=True, folder=True)
+                self.split.set_show_sidebar(True)
+        if self.app.use_file_portal:
+            file_portal.open_folder(self, "Open Folder", open_folder)
+            return
         dialog = Gtk.FileDialog(title="Open Folder")
 
         def done(d, res):
@@ -745,9 +830,8 @@ class DownlightWindow(Adw.ApplicationWindow):
                 folder = d.select_folder_finish(res)
             except GLib.Error:
                 return
-            if folder and folder.get_path():
-                self.open_location(Location.file(folder.get_path()), new_tab=True, folder=True)
-                self.split.set_show_sidebar(True)
+            if folder:
+                open_folder(folder.get_path())
         dialog.select_folder(self, None, done)
 
     def _open_location_dialog(self, kind: str) -> None:
@@ -802,10 +886,8 @@ class DownlightWindow(Adw.ApplicationWindow):
         GLib.idle_add(lambda: entry.grab_focus() and False)
 
     def _show_shortcuts(self) -> None:
-        from .shortcuts import shortcuts_window
-        win = shortcuts_window()
-        win.set_transient_for(self)
-        win.present()
+        from .shortcuts import show_shortcuts
+        show_shortcuts(self)
 
     # ================================================================== misc
 
@@ -842,9 +924,11 @@ class DownlightWindow(Adw.ApplicationWindow):
                 self.tab_view.get_nth_page(i).get_child().tree_entries = None
             self._rebuild_files()
 
-    def apply_theme(self, theme: str) -> None:
+    def apply_theme(self, theme: str, night_dim: float = 0.7) -> None:
+        self.night_filter.active = theme == "night"
         for i in range(self.tab_view.get_n_pages()):
-            self.tab_view.get_nth_page(i).get_child().set_theme(theme)
+            self.tab_view.get_nth_page(i).get_child().set_theme(theme, night_dim)
+
 
     def open_tab_keys(self) -> list[str]:
         keys = []
@@ -860,9 +944,14 @@ class DownlightWindow(Adw.ApplicationWindow):
         width, height = self.get_default_size()
         s.data.update(window_width=width, window_height=height, sidebar_visible=self.split.get_show_sidebar(),
                       sidebar_split=self.side_paned.get_position())
+        if self._remember_id:
+            GLib.source_remove(self._remember_id)
+            self._remember_id = 0
         others = [w for w in self.app.get_windows() if isinstance(w, DownlightWindow) and w is not self]
-        if not others:  # the last window's tabs come back next time
+        if not others and s.get("restore_tabs"):  # the last window's tabs come back next time
+            selected = self.tab_view.get_selected_page()
             s.data["open_tabs"] = self.open_tab_keys()
+            s.data["open_tab_selected"] = self.tab_view.get_page_position(selected) if selected else 0
         s.save()
         return False
 
