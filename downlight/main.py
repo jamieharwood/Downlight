@@ -205,7 +205,7 @@ class DownlightApp(Adw.Application):
             win.present()
         for loc in locs:
             folder = (loc.kind == "file" and os.path.isdir(loc.path)) or (loc.kind == "github" and not loc.is_markdown())
-            page = None if folder else win.page_showing(loc)
+            page = win.page_showing_folder(loc) if folder else win.page_showing(loc)
             if page is not None:  # already open (restored, or opened before): show that tab
                 win.tab_view.set_selected_page(page)
             else:

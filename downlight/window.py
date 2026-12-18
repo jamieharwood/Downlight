@@ -211,16 +211,22 @@ class DownlightWindow(Adw.ApplicationWindow):
 
         if restore and s.get("restore_tabs") and s.get("open_tabs"):
             self._restoring = True
-            for key in s.get("open_tabs"):
+            saved = [k for k in s.get("open_tabs") if isinstance(k, str)]
+            index = s.get("open_tab_selected")
+            front = saved[index] if isinstance(index, int) and 0 <= index < len(saved) else None
+            for key in dict.fromkeys(saved):  # each document once, in order
                 try:
                     self.open_location(Location.parse(key), new_tab=True)
                 except SourceError:
                     pass
-            n = self.tab_view.get_n_pages()
-            if n:
-                index = s.get("open_tab_selected")
-                self.tab_view.set_selected_page(
-                    self.tab_view.get_nth_page(index if isinstance(index, int) and 0 <= index < n else 0))
+            if self.tab_view.get_n_pages():
+                page = None
+                if front:
+                    try:
+                        page = self.page_showing(Location.parse(front))
+                    except SourceError:
+                        page = None
+                self.tab_view.set_selected_page(page or self.tab_view.get_nth_page(0))
             self._restoring = False
         if self.tab_view.get_n_pages() == 0:
             self.new_tab()
@@ -544,6 +550,19 @@ class DownlightWindow(Adw.ApplicationWindow):
             page = self.tab_view.get_nth_page(i)
             shown = page.get_child().current_location()
             if shown is not None and shown.key() == key:
+                return page
+        return None
+
+    def page_showing_folder(self, folder: Location) -> Adw.TabPage | None:
+        """A tab already browsing ``folder``: showing it, or with it as its file tree's root."""
+        page = self.page_showing(folder)
+        if page is not None:
+            return page
+        key = folder.key()
+        for i in range(self.tab_view.get_n_pages()):
+            page = self.tab_view.get_nth_page(i)
+            ws = page.get_child().workspace
+            if ws is not None and ws.key() == key:
                 return page
         return None
 
