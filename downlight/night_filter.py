@@ -12,7 +12,6 @@ gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gdk, Graphene, Gsk, Gtk  # noqa: E402
 
-_RED = Gdk.RGBA(red=1.0, green=0.0, blue=0.0, alpha=1.0)
 _BLACK = Gdk.RGBA(red=0.0, green=0.0, blue=0.0, alpha=1.0)
 
 
@@ -25,6 +24,7 @@ class NightFilter(Gtk.Widget):
         self.child = child
         child.set_parent(self)
         self._active = False
+        self._red = Gdk.RGBA(red=1.0, green=0.0, blue=0.0, alpha=1.0)
 
     @property
     def active(self) -> bool:
@@ -34,6 +34,13 @@ class NightFilter(Gtk.Widget):
     def active(self, value: bool) -> None:
         if value != self._active:
             self._active = value
+            self.queue_draw()
+
+    def set_brightness(self, level: float) -> None:
+        """How bright full white becomes: 1.0 is pure red, lower is dimmer."""
+        level = min(1.0, max(0.0, level))
+        if level != self._red.red:
+            self._red = Gdk.RGBA(red=level, green=0.0, blue=0.0, alpha=1.0)
             self.queue_draw()
 
     def do_snapshot(self, snapshot: Gtk.Snapshot) -> None:
@@ -46,7 +53,7 @@ class NightFilter(Gtk.Widget):
         snapshot.append_color(_BLACK, rect)
         self.snapshot_child(self.child, snapshot)
         snapshot.pop()
-        snapshot.append_color(_RED, rect)  # top: pure red
+        snapshot.append_color(self._red, rect)  # top: red at the chosen brightness
         snapshot.pop()
 
     def do_dispose(self) -> None:

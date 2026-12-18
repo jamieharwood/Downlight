@@ -140,7 +140,8 @@ class DownlightApp(Adw.Application):
             # libadwaita 1.6 moved its colours to CSS variables; 1.5 uses @define-color.
             modern = (Adw.get_major_version(), Adw.get_minor_version()) >= (1, 6)
             self._night_provider = Gtk.CssProvider()
-            self._night_provider.load_from_string(night.chrome_css(self.night_dim, modern))
+            # Full-strength red here: the window's night filter applies the brightness to everything.
+            self._night_provider.load_from_string(night.chrome_css(1.0, modern))
             Gtk.StyleContext.add_provider_for_display(display, self._night_provider,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         else:

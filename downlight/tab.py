@@ -326,7 +326,7 @@ class DocumentTab(Gtk.Box):
         base = sources.base_uri(self.document.location)
         self._loading_base = base
         html = render.page(self.rendered, theme=self._theme, base=base, restore_y=restore_y,
-                           title=self.doc_title, night_dim=self._night_dim)
+                           title=self.doc_title)
         self.webview.load_html(html, base)
 
     def reload(self) -> None:
@@ -423,7 +423,7 @@ class DocumentTab(Gtk.Box):
 
     def set_theme(self, theme: str, night_dim: float = 0.7) -> None:
         """``theme`` is "light", "dark" or "night"."""
-        if theme == self._theme and night_dim == self._night_dim:
+        if theme == self._theme:
             return
         diagrams_change = (theme == "light") != (self._theme == "light")
         self._theme, self._night_dim = theme, night_dim
@@ -433,7 +433,7 @@ class DocumentTab(Gtk.Box):
         if diagrams_change and self.rendered and self.rendered.has_mermaid:
             self._eval("window.downlight.scrollY()", lambda y: self._show_rendered(y or 0))
         else:
-            self._eval(f"window.downlight && window.downlight.setTheme({json.dumps(theme)}, {night_dim:.2f})")
+            self._eval(f"window.downlight && window.downlight.setTheme({json.dumps(theme)})")
 
     def set_view_source(self, enabled: bool) -> None:
         self.view_source = enabled

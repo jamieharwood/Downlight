@@ -39,10 +39,12 @@ class NightPageTest(unittest.TestCase):
         self.rendered = Rendered("<p>Hello</p>", title="Hi")
 
     def test_night_page_is_dark_with_filter(self):
-        html = page(self.rendered, theme="night", night_dim=0.45)
-        self.assertIn('data-theme="dark" data-night="" style="--night-dim:0.45"', html)
-        self.assertIn('<div class="night-filter" aria-hidden="true"></div>', html)
+        html = page(self.rendered, theme="night")
+        self.assertIn('<html data-theme="dark" data-night="">', html)
         self.assertIn('"theme": "night"', html)
+        # The red comes from the window's GTK filter: WebKit's GPU compositor ignores CSS blend
+        # modes, and a blended red layer in the page shows as a solid red sheet over the text.
+        self.assertNotIn("mix-blend-mode", html)
 
     def test_day_pages_have_no_night_attribute(self):
         for theme in ("light", "dark"):
@@ -50,21 +52,17 @@ class NightPageTest(unittest.TestCase):
             self.assertIn(f'data-theme="{theme}"', tag)
             self.assertNotIn("data-night", tag)
 
-    def test_night_dim_is_clamped_in_markup(self):
-        self.assertIn("--night-dim:0.20", page(self.rendered, theme="night", night_dim=0.01))
-
     def test_export_never_carries_the_filter(self):
         html = export_page("<p>Hello</p>", theme="night", title="Hi")
         tag, body = html.split("<head>")[0], html.split("</head>")[1]
         self.assertIn('data-theme="dark"', tag)
         self.assertNotIn("data-night", tag)
-        self.assertNotIn("night-filter", body)
 
     def test_print_uses_light_colours(self):
         html = page(self.rendered, theme="night")
         print_css = html[html.index("@media print {\n  :root"):]
         self.assertIn("--bg: #ffffff", print_css)
-        self.assertIn(".night-filter { display: none !important; }", print_css)
+        self.assertIn("filter: none", print_css)
 
 
 if __name__ == "__main__":

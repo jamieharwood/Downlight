@@ -310,7 +310,7 @@ def vendor_available(name: str) -> bool:
 
 
 def page(rendered: Rendered, *, theme: str = "light", base: str = "", restore_y: float = 0,
-         title: str = "", for_export: bool = False, extra_css: str = "", night_dim: float = 0.7) -> str:
+         title: str = "", for_export: bool = False, extra_css: str = "") -> str:
     """A complete HTML document for the WebView (or, with ``for_export``, a standalone file).
 
     ``theme`` is "light", "dark" or "night" (Night Reading: the dark page seen through a red filter).
@@ -340,14 +340,10 @@ def page(rendered: Rendered, *, theme: str = "light", base: str = "", restore_y:
         head.append(f'<base href="{html.escape(base)}">')
     head.append(f"<title>{html.escape(title or rendered.title or 'Downlight')}</title>")
     head.append(f"<style>{css}</style>")
-    attrs = f'data-theme="{theme}"'
-    if night:
-        attrs += f' data-night="" style="--night-dim:{min(1.0, max(0.2, float(night_dim))):.2f}"'
-    # The night filter sits over everything and multiplies by red, so no green or blue light gets out.
-    overlay = "" if for_export else '<div class="night-filter" aria-hidden="true"></div>'
+    # Night Reading's red comes from the app's window filter; the page just turns plain and dark.
+    attrs = f'data-theme="{theme}"' + (' data-night=""' if night else "")
     return (f'<!DOCTYPE html>\n<html {attrs}><head>{"".join(head)}</head>'
-            f'<body><article class="markdown-body">{rendered.body}</article>{overlay}{"".join(scripts)}'
-            '</body></html>')
+            f'<body><article class="markdown-body">{rendered.body}</article>{"".join(scripts)}</body></html>')
 
 
 def export_page(article_html: str, *, theme: str, title: str) -> str:

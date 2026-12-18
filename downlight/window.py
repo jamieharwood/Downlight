@@ -193,6 +193,7 @@ class DownlightWindow(Adw.ApplicationWindow):
         self.night_filter = NightFilter(self.split)
         self.set_content(self.night_filter)
         self.night_filter.active = app.theme == "night"
+        self.night_filter.set_brightness(app.night_dim)
 
         bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 720sp"))
         bp.add_setter(self.split, "collapsed", True)
@@ -926,6 +927,7 @@ class DownlightWindow(Adw.ApplicationWindow):
 
     def apply_theme(self, theme: str, night_dim: float = 0.7) -> None:
         self.night_filter.active = theme == "night"
+        self.night_filter.set_brightness(night_dim)
         for i in range(self.tab_view.get_n_pages()):
             self.tab_view.get_nth_page(i).get_child().set_theme(theme, night_dim)
 

@@ -27,6 +27,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--out", required=True)
 p.add_argument("--dark", action="store_true")
 p.add_argument("--night", action="store_true", help="Night Reading")
+p.add_argument("--gpu", action="store_true", help="draw with the window's own renderer, as on screen")
 p.add_argument("--size", default="1400x880")
 p.add_argument("--sidebar", default="outline")
 p.add_argument("--select", type=int, default=-1)
@@ -79,12 +80,15 @@ def capture(win):
     node = snap.to_node()
     rect = Graphene.Rect().init(0, 0, w, h)
     try:
-        renderer = Gsk.CairoRenderer()
-        renderer.realize_for_display(win.get_display())
-        try:
-            texture = renderer.render_texture(node, rect)
-        finally:
-            renderer.unrealize()
+        if args.gpu:
+            texture = win.get_renderer().render_texture(node, rect)
+        else:
+            renderer = Gsk.CairoRenderer()
+            renderer.realize_for_display(win.get_display())
+            try:
+                texture = renderer.render_texture(node, rect)
+            finally:
+                renderer.unrealize()
         texture.save_to_png(args.out)
         print(f"saved {args.out} ({w}x{h})", flush=True)
     finally:

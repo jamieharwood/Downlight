@@ -71,9 +71,9 @@ pre.mermaid { background: transparent; text-align: center; }
 .footnotes { font-size: .875em; color: var(--muted); border-top: 1px solid var(--border); margin-top: 32px; padding-top: 8px; }
 .footnotes-sep { display: none; }
 details summary { cursor: pointer; }
-/* Night Reading: a dark page seen through red. The multiply layer keeps only the red channel,
-   so green and blue are zero everywhere, whatever colours a document uses. */
-.night-filter { display: none; }
+/* Night Reading: a plain dark page. The app draws the whole window through a red filter
+   (night_filter.py), so the page only needs neutral colours, and pictures in grey so their
+   brightness, not their hue, decides how red they look. */
 :root[data-night] {
   --fg: #f2f2f2; --muted: #a6a6a6; --bg: #000000; --subtle: #0c0c0c; --border: #3a3a3a;
   --link: #f2f2f2; --code-bg: #101010; --mark: #5c5c5c;
@@ -83,13 +83,9 @@ details summary { cursor: pointer; }
 :root[data-night] a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 :root[data-night] img, :root[data-night] svg, :root[data-night] video,
 :root[data-night] canvas, :root[data-night] picture { filter: grayscale(1); }
-:root[data-night] .night-filter {
-  display: block; position: fixed; inset: -4px; z-index: 2147483647; pointer-events: none;
-  background: rgb(calc(255 * var(--night-dim, .7)), 0, 0); mix-blend-mode: multiply;
-}
 :root[data-night]::-webkit-scrollbar { width: 12px; height: 12px; background: #000; }
 :root[data-night]::-webkit-scrollbar-thumb {
-  background: rgb(calc(120 * var(--night-dim, .7)), 0, 0); border-radius: 6px; border: 3px solid #000;
+  background: #555555; border-radius: 6px; border: 3px solid #000;
 }
 :root[data-night]::-webkit-scrollbar-corner { background: #000; }
 
@@ -100,7 +96,6 @@ details summary { cursor: pointer; }
     --link: #0969da; --code-bg: #f6f8fa; --mark: #fff8c5;
     --note: #0969da; --tip: #1a7f37; --important: #8250df; --warning: #9a6700; --caution: #d1242f;
   }
-  .night-filter { display: none !important; }
   :root[data-night] img, :root[data-night] svg, :root[data-night] video,
   :root[data-night] canvas, :root[data-night] picture { filter: none; }
   .markdown-body { max-width: none; padding: 0; }
